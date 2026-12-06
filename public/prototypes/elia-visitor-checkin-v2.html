@@ -40,15 +40,15 @@
     position:relative;
     width:min(94vw, 1180px);
     background:linear-gradient(160deg,#3a3a3f,#111113 60%,#050505);
-    border-radius:46px;
-    padding:20px;
+    border-radius:clamp(18px, 4.8vw, 46px);
+    padding:clamp(8px, 2.1vw, 20px);
     box-shadow: inset 0 0 0 2px rgba(255,255,255,.05);
   }
   .ipad::before{ /* camera */
     content:'';
     position:absolute;
-    left:8px; top:50%; transform:translateY(-50%);
-    width:8px; height:8px; border-radius:50%;
+    left:clamp(4px, 0.85vw, 8px); top:50%; transform:translateY(-50%);
+    width:clamp(5px, 0.85vw, 8px); height:clamp(5px, 0.85vw, 8px); border-radius:50%;
     background:#050505;
     box-shadow:0 0 0 2px rgba(255,255,255,.04), inset 0 0 2px rgba(120,150,255,.6);
   }
@@ -56,7 +56,7 @@
     position:relative;
     width:100%;
     aspect-ratio:966 / 724;
-    border-radius:26px;
+    border-radius:clamp(10px, 2.7vw, 26px);
     overflow:hidden;
     background:#000;
   }
@@ -997,6 +997,24 @@ function rescale(){
 window.addEventListener('resize', rescale);
 window.addEventListener('load', rescale);
 rescale();
+
+/* ---------------- Report natural height to the embedding page ----------------
+   The device mockup mixes a width-scaled screen with fixed-px chrome (footnote,
+   home indicator, body padding), so a single fixed aspect-ratio on the parent
+   container clips that chrome at narrow widths. Instead, tell the parent our
+   actual content height so it can size the container exactly. */
+function reportHeight(){
+  if (window.parent === window) return;
+  const wrap = document.querySelector('.device-wrap');
+  if (!wrap) return;
+  const bodyStyles = getComputedStyle(document.body);
+  const padY = (parseFloat(bodyStyles.paddingTop) || 0) + (parseFloat(bodyStyles.paddingBottom) || 0);
+  const height = Math.ceil(wrap.getBoundingClientRect().height + padY);
+  window.parent.postMessage({ source: 'elia-prototype', height: height }, '*');
+}
+window.addEventListener('resize', reportHeight);
+window.addEventListener('load', reportHeight);
+reportHeight();
 </script>
 </body>
 </html>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import BackButton from "./BackButton";
 import ScrollDownHint from "./ScrollDownHint";
 import MockupsSection from "./MockupsSection";
+import PrototypeFrame from "./PrototypeFrame";
 
 export const metadata: Metadata = {
   title: "Elia — Paola Cejoco",
@@ -709,18 +710,12 @@ export default function EliaProjectPage() {
                       prepare and structure V2.
                     </p>
                   </div>
-                  <div
+                  <PrototypeFrame
                     id="prototype"
-                    className="relative w-full overflow-hidden rounded-md scroll-mt-[112px]"
-                    style={{ aspectRatio: "890 / 771" }}
-                  >
-                    <iframe
-                      src="/prototypes/elia-visitor-checkin.html"
-                      title="Elia visitor check-in interactive prototype"
-                      className="absolute inset-0 h-full w-full border-0"
-                      loading="lazy"
-                    />
-                  </div>
+                    className="scroll-mt-[112px]"
+                    src="/prototypes/elia-visitor-checkin.html"
+                    title="Elia visitor check-in interactive prototype"
+                  />
                 </div>
               </div>
             </div>
@@ -792,17 +787,11 @@ export default function EliaProjectPage() {
                     </li>
                   </ul>
                 </div>
-                <div
-                  className="relative shrink-0 w-full overflow-hidden rounded-md"
-                  style={{ aspectRatio: "890 / 771" }}
-                >
-                  <iframe
-                    src="/prototypes/elia-visitor-checkin-v2.html"
-                    title="Elia visitor check-in interactive prototype — V2"
-                    className="absolute inset-0 h-full w-full border-0"
-                    loading="lazy"
-                  />
-                </div>
+                <PrototypeFrame
+                  className="shrink-0"
+                  src="/prototypes/elia-visitor-checkin-v2.html"
+                  title="Elia visitor check-in interactive prototype — V2"
+                />
               </div>
             </div>
             <div className="content-stretch flex flex-col items-start relative shrink-0 w-full max-w-[890px]">
