@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Layers - Mobile Web Kiosk Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --brand-600:#7f56d9;
+    --brand-500:#9e77ed;
+    --brand-400:#b692f6;
+    --neutral-500:#737373;
+    --white:#ffffff;
+    --radius-2xl:24px;
+    --radius-lg:12px;
+    --radius-full:999px;
+    --ios-blue:#0a84ff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:transparent;
+    font-family:'Inter', system-ui, sans-serif;
+    overflow:hidden;
+  }
+
+  /* ---------- iPhone mockup (native 390x844 screen) ---------- */
+  .device-wrap{ position:relative; width:418px; height:872px; flex-shrink:0; }
+  .device{
+    position:absolute; left:0; top:0;
+    width:418px; height:872px;
+    transform-origin:top left;
+    border-radius:68px;
+    padding:14px;
+    background:linear-gradient(145deg,#d9d9dc,#a9a9ae 35%,#e6e6e8 60%,#9d9da2);
+    box-shadow:0 30px 60px -30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(0,0,0,.25);
+  }
+  .device::before{ /* black bezel ring */
+    content:''; position:absolute; inset:4px; border-radius:64px; background:#0b0b0c; z-index:0;
+  }
+  .screen{
+    position:relative; z-index:1;
+    width:390px; height:844px;
+    border-radius:54px;
+    overflow:hidden;
+    background:#fff;
+  }
+
+  /* ---------- Safari chrome ---------- */
+  .status-bar{
+    position:absolute; left:0; right:0; top:0; height:54px; z-index:6;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:6px 30px 0 52px;
+    font-size:17px; font-weight:600; color:#000; background:#fff;
+  }
+  .island{
+    position:absolute; left:50%; top:11px; transform:translateX(-50%);
+    width:124px; height:36px; border-radius:20px; background:#000;
+  }
+  .status-icons{ display:flex; align-items:center; gap:6px; }
+  .url-bar{
+    position:absolute; left:0; right:0; top:54px; height:50px; z-index:6;
+    background:#fff; padding:4px 14px 10px;
+  }
+  .url-pill{
+    height:36px; border-radius:12px; background:#ebebef;
+    display:flex; align-items:center; justify-content:center; gap:6px;
+    font-size:16px; color:#111; position:relative;
+  }
+  .url-pill .share{ position:absolute; right:12px; top:50%; transform:translateY(-50%); color:#8e8e93; }
+  .toolbar{
+    position:absolute; left:0; right:0; bottom:0; height:84px; z-index:4;
+    background:#fff;
+    display:flex; align-items:flex-start; justify-content:space-around;
+    padding-top:12px; color:#8e8e93;
+  }
+  .toolbar .tb{ width:44px; height:30px; display:flex; align-items:center; justify-content:center; }
+  .toolbar .tb.dim{ opacity:.45; }
+  .home-indicator{
+    position:absolute; left:50%; bottom:8px; transform:translateX(-50%);
+    width:134px; height:5px; border-radius:3px; background:#111; z-index:9;
+  }
+
+  /* ---------- Page area (the web app) ---------- */
+  .page{
+    position:absolute; left:0; right:0; top:104px; bottom:84px;
+    overflow:hidden; z-index:2;
+  }
+  .bg-layer{
+    position:absolute; inset:0;
+    background-size:cover; background-position:64% center;
+  }
+  .bg-overlay{ position:absolute; inset:0; background:rgba(0,0,0,.4); pointer-events:none; }
+
+  .view{
+    position:absolute; inset:0;
+    color:#fff;
+    opacity:0;
+    pointer-events:none;
+    z-index:1;
+  }
+  .view.active{ opacity:1; pointer-events:auto; }
+  .glass{
+    background:rgba(20,16,26,.22);
+    -webkit-backdrop-filter: blur(22px) saturate(1.3);
+    backdrop-filter: blur(22px) saturate(1.3);
+    border:1px solid rgba(255,255,255,.5);
+    border-radius:var(--radius-2xl);
+    box-shadow: 0 20px 50px -20px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.14);
+  }
+  @keyframes content-in{ from{ opacity:0; transform:translateY(12px); } to{ opacity:1; transform:translateY(0); } }
+  .step-body{ opacity:0; }
+  .view.active .step-body{ animation:content-in .38s cubic-bezier(.22,.9,.32,1) forwards; }
+
+  .btn{
+    appearance:none; border:none; cursor:pointer;
+    font-family:inherit; font-weight:600; font-size:16px;
+    height:48px; border-radius:var(--radius-full);
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    transition:transform .12s ease, filter .12s ease, opacity .12s ease;
+    width:100%;
+  }
+  .btn:active{ transform:scale(.96); filter:brightness(.92); }
+  .btn-primary{ background:var(--brand-600); border:1px solid var(--brand-600); color:#fff; }
+  .btn-primary[disabled]{ opacity:.55; cursor:default; }
+  .btn-outline{ background:#fff; border:1px solid var(--brand-600); color:var(--brand-600); }
+  .btn-glass{
+    background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.75); color:#fff;
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  }
+
+  /* Home */
+  #view-home .card{
+    position:absolute; left:16px; right:16px; top:56px; height:488px;
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between;
+    padding:150px 24px 20px;
+  }
+  .logo{ display:flex; align-items:center; height:38px; }
+  .logo img{ height:100%; display:block; }
+  .home-actions{ width:100%; display:flex; flex-direction:column; gap:16px; }
+  .lang-toggle{
+    position:absolute; left:50%; bottom:18px; transform:translateX(-50%);
+    display:flex; align-items:center;
+    background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.25);
+    padding:3px; border-radius:14px;
+  }
+  .lang-btn{
+    background:none; border:none; cursor:pointer; color:#fff;
+    font-family:inherit; font-weight:600; font-size:19px;
+    padding:6px 10px; border-radius:10px; transition:background .15s ease;
+  }
+  .lang-btn.active{ background:rgba(255,255,255,.2); }
+
+  /* Step layout */
+  .step-head{ position:absolute; left:40px; right:40px; top:18px; }
+  .progress-stepper{ display:flex; flex-direction:column; gap:6px; align-items:flex-start; width:100%; }
+  .progress-stepper .p-label{ font-size:19px; font-weight:600; color:#fff; }
+  .progress-stepper .p-track{ display:flex; gap:8px; align-items:center; }
+  .progress-stepper .p-seg{
+    position:relative; height:4px; width:56px; border-radius:999px;
+    background:rgba(255,255,255,.45); overflow:hidden; flex-shrink:0;
+  }
+  .progress-stepper .p-seg .fill{ position:absolute; inset:0; background:#fff; transform-origin:left center; transform:scaleX(0); }
+  .progress-stepper .p-seg.on .fill{ transform:scaleX(1); }
+  @keyframes seg-fill{ from{ transform:scaleX(0); } to{ transform:scaleX(1); } }
+  .progress-stepper .p-seg.grow .fill{ animation:seg-fill .4s cubic-bezier(.22,.9,.32,1) both; }
+
+  .step-card{
+    position:absolute; left:16px; right:16px; top:72px;
+    padding:22px 24px 24px;
+    display:flex; flex-direction:column; gap:16px;
+  }
+  .step-title{ font-size:19px; font-weight:600; }
+  .bottom-actions{
+    position:absolute; left:16px; right:16px; bottom:24px;
+    display:flex; gap:12px;
+  }
+  .bottom-actions.stack{ flex-direction:column; }
+
+  .field label{ display:block; font-size:16px; font-weight:500; margin-bottom:8px; }
+  .field input{
+    width:100%; height:48px; border-radius:8px;
+    border:1px solid var(--white);
+    background:rgba(255,255,255,.06);
+    color:#fff; font-family:inherit; font-size:16px; font-weight:500;
+    padding:10px 14px; outline:none;
+  }
+  .field input::placeholder{ color:transparent; }
+  .field input:focus::placeholder{ color:rgba(255,255,255,.55); font-weight:400; }
+  .field input:focus{ border-width:2px; padding:9px 13px; }
+  .field input.invalid{ border-color:#ff8a8a; box-shadow:0 0 0 3px rgba(255,107,107,.25); }
+  .field .hint{ color:#ffc4c4; font-size:13px; min-height:16px; margin-top:6px; }
+  @keyframes field-pulse{
+    0%{ box-shadow:0 0 0 0 rgba(182,146,246,.55); }
+    70%{ box-shadow:0 0 0 10px rgba(182,146,246,0); }
+    100%{ box-shadow:0 0 0 0 rgba(182,146,246,0); }
+  }
+  .field input.pulse-in{ animation:field-pulse .9s ease-out; }
+
+  /* Profile cards */
+  .profile-grid{ display:flex; flex-direction:column; gap:16px; }
+  .profile-card{
+    display:flex; align-items:center; justify-content:space-between;
+    height:58px; padding:0 16px; border:1px solid var(--white); border-radius:var(--radius-lg);
+    cursor:pointer; user-select:none; transition:background .12s ease, border-color .12s ease;
+  }
+  .profile-card:active{ background:rgba(255,255,255,.08); }
+  .profile-card.selected{ background:rgba(255,255,255,.14); border-color:var(--brand-400); }
+  .profile-card span{ font-size:16px; font-weight:600; }
+  .profile-card svg{ width:20px; height:20px; opacity:.9; }
+
+  /* Host */
+  .host-list{ display:flex; flex-direction:column; gap:2px; max-height:250px; overflow-y:auto; margin:0 -8px; }
+  .host-tile{ display:flex; align-items:center; gap:10px; padding:8px; border-radius:12px; cursor:pointer; transition:background .12s ease; }
+  .host-tile:active{ background:rgba(255,255,255,.1); }
+  .host-tile.selected{ background:rgba(255,255,255,.16); box-shadow:0 0 0 1.5px var(--brand-400) inset; }
+  .host-tile img{ width:40px; height:40px; border-radius:50%; object-fit:cover; background:#555; }
+  .host-tile .names{ display:flex; flex-direction:column; line-height:1.3; }
+  .host-tile .names b{ font-size:16px; font-weight:600; }
+  .host-tile .names span{ font-size:15px; color:#eee; }
+  .host-empty{ font-size:14px; color:#ddd; padding:8px; }
+
+  /* Document */
+  .doc{
+    position:absolute; left:16px; right:16px; top:72px; bottom:96px;
+    background:#fff; color:#334155; border-radius:20px;
+    overflow-y:auto; padding:18px 16px 24px;
+    -webkit-overflow-scrolling:touch;
+  }
+  .doc::-webkit-scrollbar{ width:4px; }
+  .doc::-webkit-scrollbar-thumb{ background:rgba(0,0,0,.2); border-radius:2px; }
+  .doc-top{ display:flex; align-items:center; justify-content:space-between; }
+  .doc-brand{ display:flex; align-items:center; gap:8px; font-weight:700; letter-spacing:.08em; font-size:14px; color:#1e293b; }
+  .doc-brand i{ width:24px; height:24px; border-radius:6px; background:var(--brand-600); display:flex; align-items:center; justify-content:center; }
+  .doc-tag{ font-size:10px; font-weight:600; letter-spacing:.08em; color:#64748b; background:#eef2f7; padding:4px 8px; border-radius:4px; }
+  .doc h2{ font-size:26px; line-height:1.2; color:#1e293b; margin:18px 0 6px; }
+  .doc .meta{ font-size:13px; color:#64748b; padding-bottom:16px; border-bottom:1px solid #e2e8f0; margin-bottom:16px; }
+  .doc h3{ font-size:15px; letter-spacing:.02em; color:#1e293b; margin:16px 0 6px; text-transform:uppercase; }
+  .doc p{ font-size:15px; line-height:1.6; margin:0; }
+  .doc .sig-block{ margin-top:22px; padding-top:14px; border-top:1px dashed #cbd5e1; font-size:13px; color:#64748b; }
+  .doc .sig-block img{ display:block; height:56px; margin:4px 0 2px; }
+  .doc-cta{ position:absolute; left:16px; right:16px; bottom:24px; }
+
+  .sheet-scrim{
+    position:absolute; inset:0; background:rgba(0,0,0,.35); z-index:5;
+    opacity:0; pointer-events:none; transition:opacity .25s ease;
+  }
+  .sheet{
+    position:absolute; left:16px; right:16px; bottom:16px; z-index:6;
+    background:#fff; border-radius:20px; padding:18px 16px 16px; color:#1e293b;
+    transform:translateY(calc(100% + 40px)); transition:transform .38s cubic-bezier(.22,.9,.32,1);
+  }
+  .sheet-open .sheet-scrim{ opacity:1; pointer-events:auto; }
+  .sheet-open .sheet{ transform:translateY(0); }
+  .sheet-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-size:16px; font-weight:500; }
+  .sheet-head button{ background:none; border:none; color:var(--brand-600); font-family:inherit; font-size:16px; font-weight:600; cursor:pointer; padding:4px 8px; }
+  .sig-pad{ position:relative; height:200px; border:1px solid #94a3b8; border-radius:10px; margin-bottom:16px; touch-action:none; }
+  .sig-pad canvas{ position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; }
+  .sig-placeholder{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:14px; pointer-events:none; }
+
+  /* Photo capture */
+  .camera{
+    position:absolute; left:16px; right:16px; top:72px; bottom:20px;
+    border-radius:20px; overflow:hidden; background:#11141b;
+  }
+  .camera .feed{ position:absolute; left:0; top:0; width:100%; height:auto; display:block; }
+  .camera .fade{ position:absolute; left:0; right:0; bottom:0; height:180px; background:linear-gradient(transparent, rgba(10,12,17,.65)); }
+  .camera .rec{ position:absolute; top:12px; right:14px; display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; background:rgba(0,0,0,.35); padding:4px 8px; border-radius:999px; }
+  .camera .rec i{ width:8px; height:8px; border-radius:50%; background:#ff453a; animation:blink 1.2s infinite; }
+  @keyframes blink{ 50%{ opacity:.2; } }
+  .camera.captured .rec{ display:none; }
+  .camera .flash{ position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }
+  .camera .flash.go{ animation:flash .45s ease-out; }
+  @keyframes flash{ 0%{ opacity:.95; } 100%{ opacity:0; } }
+  .camera .captured-badge{
+    position:absolute; left:50%; top:16px; transform:translateX(-50%);
+    display:none; align-items:center; gap:6px; font-size:13px; font-weight:600;
+    background:rgba(0,0,0,.45); padding:6px 12px; border-radius:999px;
+  }
+  .camera.captured .captured-badge{ display:flex; }
+  .camera .cam-actions{ position:absolute; left:24px; right:24px; bottom:24px; display:flex; flex-direction:column; gap:16px; }
+
+  /* Confirmation */
+  .confirm-photo{ display:flex; align-items:center; gap:12px; }
+  .confirm-photo img{ width:56px; height:56px; border-radius:50%; object-fit:cover; object-position:center 20%; border:2px solid rgba(255,255,255,.8); }
+  .confirm-photo b{ font-size:18px; }
+  .confirm-photo span{ display:block; font-size:14px; color:#eee; }
+  .confirm-lines{ display:flex; flex-direction:column; gap:12px; }
+  .confirm-line{ display:flex; gap:12px; align-items:center; font-size:15px; }
+  .confirm-line .lbl{ width:92px; flex-shrink:0; font-weight:400; color:#eee; }
+  .confirm-line .val{ font-weight:600; word-break:break-word; }
+  .confirm-line .host-inline{ display:flex; align-items:center; gap:8px; }
+  .confirm-line .host-inline img{ width:32px; height:32px; border-radius:50%; object-fit:cover; }
+  .check{ display:inline-flex; align-items:center; gap:6px; }
+
+  /* End screens */
+  .end-card{
+    position:absolute; left:16px; right:16px; top:56px; min-height:440px;
+    padding:64px 28px 28px; text-align:center;
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:48px;
+  }
+  .end-card h1{ font-size:30px; font-weight:600; margin:0; }
+  .end-card p{ font-size:18px; line-height:1.4; margin:10px 0 0; opacity:.95; }
+  .success-ring{
+    width:64px; height:64px; border-radius:50%; border:2px solid rgba(255,255,255,.8);
+    display:flex; align-items:center; justify-content:center; margin:0 auto 20px;
+  }
+  .restart-link{
+    background:none; border:none; color:rgba(255,255,255,.8);
+    font-family:inherit; font-size:14px; text-decoration:underline; cursor:pointer;
+  }
+
+  /* ---------- iOS keyboard ---------- */
+  .kbd-wrap{
+    position:absolute; left:0; right:0; bottom:0; z-index:8;
+    transform:translateY(100%); transition:transform .36s cubic-bezier(.22,.9,.32,1);
+    pointer-events:none;
+  }
+  .kbd-wrap.show{ transform:translateY(0); pointer-events:auto; }
+  .accessory{
+    height:44px; background:rgba(246,246,248,.96); border-top:1px solid rgba(0,0,0,.12);
+    display:flex; align-items:center; justify-content:space-between; padding:0 12px;
+  }
+  .accessory .arrows{ display:flex; gap:18px; }
+  .accessory button{
+    background:none; border:none; cursor:pointer; font-family:inherit; color:var(--ios-blue);
+    font-size:17px; font-weight:600; padding:6px 4px; display:flex; align-items:center;
+  }
+  .accessory button[disabled]{ color:#c7c7cc; cursor:default; }
+  .kbd{ background:rgba(209,212,219,.97); padding:6px 3px 0; height:291px; display:none; }
+  .kbd.show{ display:block; }
+  .suggest{ display:flex; height:40px; align-items:center; margin:0 -3px 6px; }
+  .suggest div{ flex:1; text-align:center; font-size:16px; color:#111; border-right:1px solid rgba(0,0,0,.12); cursor:pointer; }
+  .suggest div:last-child{ border-right:none; }
+  .krow{ display:flex; gap:6px; justify-content:center; margin-bottom:11px; padding:0 3px; }
+  .key{
+    height:42px; min-width:0; flex:0 0 32px; border-radius:5px; background:#fff;
+    box-shadow:0 1px 0 rgba(0,0,0,.3);
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; color:#000; cursor:pointer; user-select:none;
+  }
+  .key:active{ background:#c9ccd3; }
+  .key.func{ background:#abb0ba; flex:0 0 44px; font-size:16px; }
+  .key.func:active{ background:#fff; }
+  .key.abc{ flex:0 0 92px; font-size:16px; }
+  .key.space{ flex:1; font-size:16px; }
+  .key.ret{ flex:0 0 92px; background:var(--ios-blue); color:#fff; }
+  .key.ret:active{ background:#3a9bff; }
+  .key.shift-on{ background:#fff; }
+  .krow.mid{ padding:0 22px; }
+  .krow.third .key.func{ margin:0 6px; }
+  .kbd-foot{ display:flex; justify-content:space-between; padding:2px 26px 0; color:#555; }
+  .numpad{ display:grid; grid-template-columns:repeat(3,1fr); gap:7px; padding:0 3px; }
+  .numpad .key{ flex:none; height:46px; flex-direction:column; font-size:25px; line-height:1; }
+  .numpad .key small{ font-size:10px; font-weight:700; letter-spacing:2px; margin-top:2px; }
+  .numpad .key.blank{ background:transparent; box-shadow:none; cursor:default; }
+  .numpad .key.bksp{ background:transparent; box-shadow:none; }
+  .kbd.numeric{ padding-top:8px; }
+</style>
+</head>
+<body>
+
+<div class="device-wrap" id="deviceWrap">
+  <div class="device" id="device">
+    <div class="screen">
+
+      <!-- Status bar -->
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="island"></div>
+        <div class="status-icons">
+          <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#000"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#000"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#000"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#000"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5l2.3-2.7a3.3 3.3 0 00-4.6 0L8 11.5zM3.6 6.4l1.4 1.5a4.4 4.4 0 016 0l1.4-1.5a6.4 6.4 0 00-8.8 0zM.8 3.4l1.4 1.5a8.4 8.4 0 0111.6 0l1.4-1.5a10.5 10.5 0 00-14.4 0z" fill="#000"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#000"/><path d="M25 4.5v4a2 2 0 000-4z" fill="#000" opacity=".4"/></svg>
+        </div>
+      </div>
+
+      <!-- URL bar -->
+      <div class="url-bar">
+        <div class="url-pill">
+          <svg width="11" height="13" viewBox="0 0 11 13"><rect x="0" y="5.5" width="11" height="7.5" rx="1.5" fill="#111"/><path d="M2.5 5.5V4a3 3 0 016 0v1.5" fill="none" stroke="#111" stroke-width="1.6"/></svg>
+          visit.layers.app
+          <svg class="share" width="16" height="20" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1v12M4 5l4-4 4 4M3 9H1.5v10h13V9H13"/></svg>
+        </div>
+      </div>
+
+      <!-- Page -->
+      <div class="page" id="page">
+        <div class="bg-layer" style="background-image:url('assets/background.png')"></div>
+        <div class="bg-overlay"></div>
+
+        <!-- HOME -->
+        <div class="view active" id="view-home">
+          <div class="glass card">
+            <div class="logo"><img src="assets/logo.png" alt="Layers"></div>
+            <div class="home-actions">
+              <button class="btn btn-primary" onclick="goRegister()">Register</button>
+              <button class="btn btn-outline" onclick="goCheckout()">Check out</button>
+            </div>
+          </div>
+          <div class="lang-toggle">
+            <button class="lang-btn" id="langFR" onclick="setLang('FR')">FR</button>
+            <button class="lang-btn active" id="langEN" onclick="setLang('EN')">EN</button>
+          </div>
+        </div>
+
+        <!-- PROFILE -->
+        <div class="view step-view" id="view-profile">
+          <div class="step-head"><div class="progress-stepper" id="stepper-profile"></div></div>
+          <div class="glass step-card">
+            <div class="step-title">Select a profile</div>
+            <div class="profile-grid step-body" id="profileList"></div>
+          </div>
+          <div class="bottom-actions">
+            <button class="btn btn-glass" onclick="goHome()">Back</button>
+          </div>
+        </div>
+
+        <!-- FIELD STEPS -->
+        <div class="view step-view" id="view-firstName">
+          <div class="step-head"><div class="progress-stepper" id="stepper-firstName"></div></div>
+          <div class="glass step-card"><div class="field step-body">
+            <label for="input-firstName">First Name*</label>
+            <input type="text" id="input-firstName" inputmode="none" placeholder="Type your first name" autocomplete="off" oninput="onField('firstName', this.value)">
+            <div class="hint" id="hint-firstName"></div>
+          </div></div>
+          <div class="bottom-actions">
+            <button class="btn btn-glass" onclick="prevFrom('firstName')">Back</button>
+            <button class="btn btn-primary" id="next-firstName" onclick="nextFrom('firstName')">Next</button>
+          </div>
+        </div>
+
+        <div class="view step-view" id="view-lastName">
+          <div class="step-head"><div class="progress-stepper" id="stepper-lastName"></div></div>
+          <div class="glass step-card"><div class="field step-body">
+            <label for="input-lastName">Last Name*</label>
+            <input type="text" id="input-lastName" inputmode="none" placeholder="Type your last name" autocomplete="off" oninput="onField('lastName', this.value)">
+            <div class="hint" id="hint-lastName"></div>
+          </div></div>
+          <div class="bottom-actions">
+            <button class="btn btn-glass" onclick="prevFrom('lastName')">Back</button>
+            <button class="btn btn-primary" id="next-lastName" onclick="nextFrom('lastName')">Next</button>
+          </div>
+        </div>
+
+        <div class="view step-view" id="view-phone">
+          <div class="step-head"><div class="progress-stepper" id="stepper-phone"></div></div>
+          <div class="glass step-card"><div class="field step-body">
+            <label for="input-phone">Phone*</label>
+            <input type="text" id="input-phone" inputmode="none" placeholder="(123)456-7890" autocomplete="off" oninput="onField('phone', this.value)">
+            <div class="hint" id="hint-phone"></div>
+          </div></div>
+          <div class="bottom-actions">
+            <button class="btn btn-glass" onclick="prevFrom('phone')">Back</button>
+            <button class="btn btn-primary" id="next-phone" onclick="nextFrom('phone')">Next</button>
+          </div>
+        </div>
+
+        <div class="view step-view" id="view-email">
+          <div class="step-head"><div class="progress-stepper" id="stepper-email"></div></div>
+          <div class="glass step-card"><div class="field step-body">
+            <label for="input-email">Email*</label>
+            <input type="text" id="input-email" inputmode="none" placeholder="you@company.com" autocomplete="off" oninput="onField('email', this.value)">
+            <div class="hint" id="hint-email"></div>
+          </div></div>
+          <div class="bottom-actions">
+            <button class="btn btn-glass" onclick="prevFrom('email')">Back</button>
+            <button class="btn btn-primary" id="next-email" onclick="nextFrom('email')">Next</button>
+          </div>
+        </div>
+
+        <div class="view step-view" id="view-host">
+          <div class="step-head"><div class="progress-stepper" id="stepper-host"></div></div>
+          <div class="glass step-card"><div class="step-body" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="field">
+              <label for="input-host">Host*</label>
+              <input type="text" id="input-host" inputmode="none" placeholder="Search for your host" autocomplete="off" oninput="onHostSearch(this.value)">
+            </div>
+            <div class="host-list" id="hostList"></div>
+          </div></div>
+          <div class="bottom-actions">
+            <button class="btn btn-glass" onclick="prevFrom('host')">Back</button>
+          </div>
+        </div>
+
+        <!-- DOCUMENT -->
+        <div class="view step-view" id="view-document">
+          <div class="step-head"><div class="progress-stepper" id="stepper-document"></div></div>
+          <div class="doc" id="docScroll">
+            <div class="doc-top">
+              <div class="doc-brand"><i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg></i>AEROGROUP</div>
+              <div class="doc-tag">CONFIDENTIAL</div>
+            </div>
+            <h2>Non-disclosure agreement</h2>
+            <div class="meta">Visitor confidentiality terms &bull; Please read before signing</div>
+            <h3>1. Purpose</h3>
+            <p>During your visit you may see or hear information about our products, clients, finances and operations that is not public. This agreement explains how that information must be handled.</p>
+            <h3>2. Confidential information</h3>
+            <p>Confidential information includes anything you see on screens, whiteboards or documents, conversations you take part in or overhear, and any material shared with you by your host, whether written, verbal or visual.</p>
+            <h3>3. Your obligations</h3>
+            <p>You agree not to share, copy, photograph or record any confidential information, and to use it only for the purpose of your visit. Any documents given to you must be returned to your host before you leave the premises.</p>
+            <h3>4. Duration</h3>
+            <p>These obligations start when you sign and remain in effect for three years after your visit, even if no further business relationship follows.</p>
+            <h3>5. Acceptance</h3>
+            <p>By signing below, you confirm that you have read and understood these terms and agree to respect them throughout and after your visit.</p>
+            <div class="sig-block" id="sigBlock">Signature required</div>
+          </div>
+          <div class="doc-cta">
+            <button class="btn btn-primary" id="signBtn" onclick="onSignCta()">Scroll to the end to sign</button>
+          </div>
+          <div class="sheet-scrim" onclick="closeSheet()"></div>
+          <div class="sheet">
+            <div class="sheet-head"><span>Sign here</span><button onclick="clearSig()">Clear</button></div>
+            <div class="sig-pad" id="sigPad">
+              <div class="sig-placeholder" id="sigPlaceholder">Draw your signature with your finger</div>
+              <canvas id="sigCanvas"></canvas>
+            </div>
+            <button class="btn btn-primary" id="sigConfirm" disabled onclick="confirmSig()">Confirm</button>
+          </div>
+        </div>
+
+        <!-- PHOTO -->
+        <div class="view step-view" id="view-photo">
+          <div class="step-head"><div class="progress-stepper" id="stepper-photo"></div></div>
+          <div class="camera" id="camera">
+            <img class="feed" src="assets/mobile-camera-visitor.jpg" alt="Front camera preview">
+            <div class="fade"></div>
+            <div class="rec"><i></i>LIVE</div>
+            <div class="captured-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Photo captured</div>
+            <div class="flash" id="flash"></div>
+            <div class="cam-actions">
+              <button class="btn btn-primary" id="photoPrimary" onclick="onPhotoPrimary()">Take photo</button>
+              <button class="btn btn-glass" id="photoSecondary" onclick="onPhotoSecondary()">Back</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONFIRM -->
+        <div class="view step-view" id="view-confirm">
+          <div class="step-head"><div class="progress-stepper" id="stepper-confirm"></div></div>
+          <div class="glass step-card"><div class="step-body" id="confirmBody" style="display:flex;flex-direction:column;gap:18px;"></div></div>
+          <div class="bottom-actions stack">
+            <button class="btn btn-primary" id="submitBtn" onclick="submitCheckin()">Submit</button>
+            <button class="btn btn-glass" onclick="prevFrom('confirm')">Back</button>
+          </div>
+        </div>
+
+        <!-- END -->
+        <div class="view" id="view-end">
+          <div class="glass end-card">
+            <div>
+              <div class="success-ring"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+              <h1 id="endName">Welcome</h1>
+              <p>Your host has been notified, they'll be right with you.</p>
+            </div>
+            <div class="logo"><img src="assets/logo.png" alt="Layers"></div>
+            <button class="restart-link" onclick="resetAll()">Start a new check-in</button>
+          </div>
+        </div>
+
+        <!-- CHECKOUT -->
+        <div class="view" id="view-checkout">
+          <div class="glass end-card">
+            <div>
+              <h1>See you soon!</h1>
+              <p>You've been successfully checked out.</p>
+            </div>
+            <div class="logo"><img src="assets/logo.png" alt="Layers"></div>
+            <button class="restart-link" onclick="resetAll()">Back to home</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Safari bottom toolbar -->
+      <div class="toolbar">
+        <div class="tb"><svg width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10H2M9 2L1.5 10 9 18"/></svg></div>
+        <div class="tb dim"><svg width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 10h19M13 2l7.5 8-7.5 8"/></svg></div>
+        <div class="tb"><svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#e5e5ea"/><path d="M15 8v14M8 15h14" stroke="#555" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+        <div class="tb"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="20" height="20" rx="4"/><text x="12" y="16.5" text-anchor="middle" font-size="11" font-family="Inter,sans-serif" fill="currentColor" stroke="none" font-weight="600">1</text></svg></div>
+        <div class="tb"><svg width="24" height="6" viewBox="0 0 24 6" fill="currentColor"><circle cx="3" cy="3" r="2.4"/><circle cx="12" cy="3" r="2.4"/><circle cx="21" cy="3" r="2.4"/></svg></div>
+      </div>
+
+      <!-- iOS keyboard -->
+      <div class="kbd-wrap" id="kbdWrap">
+        <div class="accessory">
+          <div class="arrows">
+            <button id="accPrev" onclick="accessoryPrev()" aria-label="Previous field"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
+            <button id="accNext" onclick="accessoryNext()" aria-label="Next field"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+          </div>
+          <button onclick="hideKeyboard()">Done</button>
+        </div>
+
+        <div class="kbd" id="kbd-qwerty">
+          <div class="suggest" id="suggest"><div>&ldquo;The&rdquo;</div><div>the</div><div>to</div></div>
+          <div class="krow"><div class="key" data-k="q">q</div><div class="key" data-k="w">w</div><div class="key" data-k="e">e</div><div class="key" data-k="r">r</div><div class="key" data-k="t">t</div><div class="key" data-k="y">y</div><div class="key" data-k="u">u</div><div class="key" data-k="i">i</div><div class="key" data-k="o">o</div><div class="key" data-k="p">p</div></div>
+          <div class="krow mid"><div class="key" data-k="a">a</div><div class="key" data-k="s">s</div><div class="key" data-k="d">d</div><div class="key" data-k="f">f</div><div class="key" data-k="g">g</div><div class="key" data-k="h">h</div><div class="key" data-k="j">j</div><div class="key" data-k="k">k</div><div class="key" data-k="l">l</div></div>
+          <div class="krow third">
+            <div class="key func" id="shiftKey" data-action="shift"><svg width="20" height="18" viewBox="0 0 20 18"><path d="M10 1L1 10h5v7h8v-7h5z" fill="#000"/></svg></div>
+            <div class="key" data-k="z">z</div><div class="key" data-k="x">x</div><div class="key" data-k="c">c</div><div class="key" data-k="v">v</div><div class="key" data-k="b">b</div><div class="key" data-k="n">n</div><div class="key" data-k="m">m</div>
+            <div class="key func" data-action="back"><svg width="24" height="18" viewBox="0 0 24 18" fill="none" stroke="#000" stroke-width="1.7" stroke-linejoin="round"><path d="M7 1h15v16H7L1 9z"/><path d="M11 6l6 6M17 6l-6 6" stroke-linecap="round"/></svg></div>
+          </div>
+          <div class="krow">
+            <div class="key func abc" data-action="sym" id="symKey">123</div>
+            <div class="key space" data-k=" ">space</div>
+            <div class="key ret" data-action="enter"><svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 1v7H3M8 3L2.5 8 8 13"/></svg></div>
+          </div>
+          <div class="kbd-foot">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/><path d="M7.5 14.5a5 5 0 009 0" stroke-linecap="round"/></svg>
+            <svg width="18" height="26" viewBox="0 0 18 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="1" width="8" height="15" rx="4"/><path d="M1.5 12a7.5 7.5 0 0015 0M9 19.5V25"/></svg>
+          </div>
+        </div>
+
+        <div class="kbd numeric" id="kbd-numeric">
+          <div class="numpad">
+            <div class="key" data-k="1">1<small>&nbsp;</small></div><div class="key" data-k="2">2<small>ABC</small></div><div class="key" data-k="3">3<small>DEF</small></div>
+            <div class="key" data-k="4">4<small>GHI</small></div><div class="key" data-k="5">5<small>JKL</small></div><div class="key" data-k="6">6<small>MNO</small></div>
+            <div class="key" data-k="7">7<small>PQRS</small></div><div class="key" data-k="8">8<small>TUV</small></div><div class="key" data-k="9">9<small>WXYZ</small></div>
+            <div class="key blank"></div><div class="key" data-k="0">0</div>
+            <div class="key bksp" data-action="back"><svg width="26" height="20" viewBox="0 0 24 18" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="round"><path d="M7 1h15v16H7L1 9z"/><path d="M11 6l6 6M17 6l-6 6" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-indicator"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------------- Data ---------------- */
+const HOSTS = [
+  {name:'Jessica McDonalds', title:'Account Executive', photo:'assets/jessica-mcdonalds.png'},
+  {name:'John Douglas', title:'VP of Sales', photo:'assets/john-douglas.png'},
+  {name:'Jonathan Smith', title:'Financial Director', photo:'assets/jonathan-smith.png'},
+  {name:'Julia McGuire', title:'Marketing Director', photo:'assets/julia-mcguire.png'}
+];
+const PROFILES = ['Visitor','Interview','Consultant','Delivery'];
+
+const STEP_ORDER = ['profile','firstName','lastName','phone','email','host','document','photo','confirm'];
+const STAGE_OF = {profile:1, firstName:2, lastName:2, phone:2, email:2, host:2, document:3, photo:4, confirm:5};
+const STAGE_LABELS = ['Profile','Contact Details','Document','Photo capture','Confirmation'];
+const FIELD_STEPS = ['firstName','lastName','phone','email','host'];
+const ERROR_MESSAGES = {
+  firstName: 'Please enter your first name.',
+  lastName: 'Please enter your last name.',
+  phone: 'Enter a valid 10-digit phone number.',
+  email: 'Enter a valid email, e.g. name@company.com.'
+};
+
+/* ---------------- Avatar fallback ---------------- */
+function hashCode(str){ let h=0; for(let i=0;i<str.length;i++){ h=((h<<5)-h)+str.charCodeAt(i); h|=0; } return h; }
+function initialsAvatarUri(name){
+  const initials = (name||'?').split(' ').filter(Boolean).map(w=>w[0]).slice(0,2).join('').toUpperCase() || '?';
+  const hue = Math.abs(hashCode(name||'')) % 360;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="hsl('+hue+',55%,42%)"/><text x="40" y="43" text-anchor="middle" dominant-baseline="middle" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="600" fill="#fff">'+initials+'</text></svg>';
+  return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg).split("'").join('%27');
+}
+function avatarImgTag(person){
+  const fallback = initialsAvatarUri(person.name);
+  return '<img src="'+person.photo+'" alt="'+person.name+'" loading="lazy" onerror="this.onerror=null;this.src=\''+fallback+'\'">';
+}
+
+let state;
+let activeInputId = null;
+let shiftOn = false;
+function freshState(){ return { profile:null, firstName:'', lastName:'', phone:'', email:'', host:null, signature:null, photo:false }; }
+state = freshState();
+
+/* ---------------- Navigation ---------------- */
+function keyboardTypeFor(step){ return step==='phone' ? 'numeric' : (FIELD_STEPS.includes(step) ? 'qwerty' : null); }
+function currentStep(){ const v=document.querySelector('.view.active'); return v ? v.id.replace('view-','') : null; }
+
+function showView(id, keepKeyboard){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+id).classList.add('active');
+  if(!keepKeyboard) hideKeyboard();
+}
+function goHome(){ resetData(); showView('home'); }
+function goRegister(){
+  resetData();
+  goToStep('profile');
+}
+function goCheckout(){ showView('checkout'); clearTimeout(autoReturnTimer); autoReturnTimer=setTimeout(()=>showView('home'), 4500); }
+function resetData(){
+  state = freshState();
+  lastRenderedStage = null;
+  clearSig(); resetCamera(); closeSheet();
+  document.getElementById('sigBlock').textContent = 'Signature required';
+  document.getElementById('docScroll').scrollTop = 0;
+  docRead = false; updateSignCta();
+}
+function resetAll(){ clearTimeout(autoReturnTimer); resetData(); showView('home'); }
+function stepIndex(step){ return STEP_ORDER.indexOf(step); }
+
+function prevFrom(step){
+  const i = stepIndex(step);
+  if(i<=0){ goHome(); return; }
+  goToStep(STEP_ORDER[i-1]);
+}
+function nextFrom(step){
+  const inp = document.getElementById('input-'+step);
+  const hint = document.getElementById('hint-'+step);
+  if(!isValid(step)){
+    if(inp) inp.classList.add('invalid');
+    if(hint) hint.textContent = ERROR_MESSAGES[step] || 'Please complete this field.';
+    return false;
+  }
+  if(inp) inp.classList.remove('invalid');
+  if(hint) hint.textContent = '';
+  const i = stepIndex(step);
+  if(i === STEP_ORDER.length-1) return false;
+  goToStep(STEP_ORDER[i+1]);
+  return true;
+}
+function goToStep(step){
+  const animating = renderStepper(step);
+  if(step==='profile') renderProfile();
+  if(step==='host') renderHostList(state.host ? state.host.name : '');
+  if(step==='confirm') renderConfirm();
+  if(step==='photo') syncCamera();
+  syncFieldInputs();
+  const fromStep = currentStep();
+  const keep = !!(fromStep && keyboardTypeFor(fromStep) && keyboardTypeFor(step));
+  showView(step, keep);
+  if(keyboardTypeFor(step)) focusStepField(step, animating);
+}
+
+const STEPPER_ANIM_MS = 500;
+function focusStepField(step, waitForStepper){
+  const inp = document.getElementById('input-'+step);
+  if(!inp) return;
+  clearTimeout(focusStepField._t);
+  focusStepField._t = setTimeout(()=>{
+    inp.focus({preventScroll:true});
+    inp.classList.remove('pulse-in'); void inp.offsetWidth; inp.classList.add('pulse-in');
+    setTimeout(()=>inp.classList.remove('pulse-in'), 900);
+  }, waitForStepper ? STEPPER_ANIM_MS : 220);
+}
+
+/* ---------------- Progress stepper (5 stages on mobile) ---------------- */
+let lastRenderedStage = null;
+function renderStepper(step){
+  const el = document.getElementById('stepper-'+step);
+  if(!el) return false;
+  const stage = STAGE_OF[step];
+  const advancing = lastRenderedStage !== null && stage > lastRenderedStage;
+  const fromStage = advancing ? lastRenderedStage : 0;
+  let segs = '';
+  for(let s=1; s<=STAGE_LABELS.length; s++){
+    const on = s<=stage;
+    const growing = advancing && s>fromStage && s<=stage;
+    segs += '<div class="p-seg'+(on?' on':'')+(growing?' grow':'')+'"><div class="fill"></div></div>';
+  }
+  el.innerHTML = '<div class="p-label">'+STAGE_LABELS[stage-1]+'</div><div class="p-track">'+segs+'</div>';
+  lastRenderedStage = stage;
+  return advancing;
+}
+
+/* ---------------- Profile ---------------- */
+const CHEVRON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>';
+function renderProfile(){
+  document.getElementById('profileList').innerHTML = PROFILES.map(p=>
+    '<div class="profile-card'+(state.profile===p?' selected':'')+'" onclick="selectProfile(\''+p+'\')"><span>'+p+'</span>'+CHEVRON_SVG+'</div>'
+  ).join('');
+}
+function selectProfile(p){
+  state.profile = p;
+  renderProfile();
+  setTimeout(()=>nextFrom('profile'), 260);
+}
+
+/* ---------------- Text fields ---------------- */
+function formatPhone(d){
+  d = d.slice(0,10);
+  if(!d.length) return '';
+  if(d.length<4) return '('+d;
+  if(d.length<7) return '('+d.slice(0,3)+')'+d.slice(3);
+  return '('+d.slice(0,3)+')'+d.slice(3,6)+'-'+d.slice(6);
+}
+function onField(key, val){
+  if(key==='phone'){
+    val = formatPhone(val.replace(/\D/g,''));
+    const inp = document.getElementById('input-phone');
+    if(inp.value!==val) inp.value = val;
+  }
+  state[key] = val;
+  const hint = document.getElementById('hint-'+key); if(hint) hint.textContent = '';
+  const inp = document.getElementById('input-'+key); if(inp) inp.classList.remove('invalid');
+}
+function syncFieldInputs(){
+  ['firstName','lastName','phone','email'].forEach(k=>{ document.getElementById('input-'+k).value = state[k] || ''; });
+  document.getElementById('input-host').value = state.host ? state.host.name : '';
+}
+
+/* ---------------- Host search ---------------- */
+function onHostSearch(q){ state.host = null; renderHostList(q); }
+function renderHostList(q){
+  const el = document.getElementById('hostList');
+  const query = (q||'').toLowerCase().trim();
+  const filtered = HOSTS.filter(h=>h.name.toLowerCase().includes(query));
+  if(!filtered.length){ el.innerHTML = '<div class="host-empty">No matching host found.</div>'; return; }
+  el.innerHTML = filtered.map(h=>{
+    const sel = state.host && state.host.name===h.name;
+    return '<div class="host-tile'+(sel?' selected':'')+'" onclick="selectHost(\''+h.name.replace(/'/g,"\\'")+'\')">'+avatarImgTag(h)+
+      '<div class="names"><b>'+h.name+'</b><span>'+h.title+'</span></div></div>';
+  }).join('');
+}
+function selectHost(name){
+  state.host = HOSTS.find(h=>h.name===name) || null;
+  document.getElementById('input-host').value = name;
+  renderHostList(name);
+  if(state.host){ hideKeyboard(); setTimeout(()=>nextFrom('host'), 300); }
+}
+
+/* ---------------- Validation ---------------- */
+function isValid(step){
+  switch(step){
+    case 'profile': return !!state.profile;
+    case 'firstName': return state.firstName.trim().length>1;
+    case 'lastName': return state.lastName.trim().length>1;
+    case 'phone': return state.phone.replace(/\D/g,'').length===10;
+    case 'email': return /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(state.email.trim());
+    case 'host': return !!state.host;
+    case 'document': return !!state.signature;
+    case 'photo': return state.photo;
+    default: return true;
+  }
+}
+
+/* ---------------- Document + signature ---------------- */
+let docRead = false;
+const docEl = document.getElementById('docScroll');
+docEl.addEventListener('scroll', ()=>{
+  if(docEl.scrollTop + docEl.clientHeight >= docEl.scrollHeight - 12){ docRead = true; updateSignCta(); }
+});
+function updateSignCta(){
+  const b = document.getElementById('signBtn');
+  if(state && state.signature){ b.textContent = 'Continue'; return; }
+  b.textContent = docRead ? 'Sign document' : 'Scroll to the end to sign';
+}
+function onSignCta(){
+  if(state.signature){ nextFrom('document'); return; }
+  if(!docRead){ docEl.scrollTo({top:docEl.scrollHeight, behavior:'smooth'}); return; }
+  openSheet();
+}
+function openSheet(){ document.getElementById('view-document').classList.add('sheet-open'); requestAnimationFrame(sizeCanvas); }
+function closeSheet(){ document.getElementById('view-document').classList.remove('sheet-open'); }
+
+const canvas = document.getElementById('sigCanvas');
+const ctx = canvas.getContext('2d');
+let drawing = false, hasInk = false, lastPt = null;
+function sizeCanvas(){
+  const w = canvas.offsetWidth, h = canvas.offsetHeight;
+  if(!w) return;
+  const dpr = 2;
+  if(canvas.width !== w*dpr){
+    canvas.width = w*dpr; canvas.height = h*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+  }
+}
+function ptFromEvent(e){
+  const r = canvas.getBoundingClientRect();
+  const sx = canvas.offsetWidth / r.width, sy = canvas.offsetHeight / r.height;
+  return { x:(e.clientX - r.left)*sx, y:(e.clientY - r.top)*sy };
+}
+canvas.addEventListener('pointerdown', e=>{
+  sizeCanvas(); drawing = true; lastPt = ptFromEvent(e);
+  canvas.setPointerCapture(e.pointerId);
+  ctx.beginPath(); ctx.arc(lastPt.x, lastPt.y, 1.1, 0, Math.PI*2); ctx.fillStyle='#111'; ctx.fill();
+  markInk();
+});
+canvas.addEventListener('pointermove', e=>{
+  if(!drawing) return;
+  const p = ptFromEvent(e);
+  ctx.beginPath(); ctx.moveTo(lastPt.x, lastPt.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+  lastPt = p;
+});
+['pointerup','pointercancel','pointerleave'].forEach(t=>canvas.addEventListener(t, ()=>{ drawing=false; }));
+function markInk(){
+  hasInk = true;
+  document.getElementById('sigPlaceholder').style.display = 'none';
+  document.getElementById('sigConfirm').disabled = false;
+}
+function clearSig(){
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,canvas.width,canvas.height); ctx.restore();
+  hasInk = false;
+  document.getElementById('sigPlaceholder').style.display = '';
+  document.getElementById('sigConfirm').disabled = true;
+}
+function confirmSig(){
+  if(!hasInk) return;
+  state.signature = canvas.toDataURL('image/png');
+  const today = new Date().toLocaleDateString('en-CA', {year:'numeric', month:'long', day:'numeric'});
+  const who = (state.firstName+' '+state.lastName).trim() || 'Visitor';
+  document.getElementById('sigBlock').innerHTML = 'Signed by <b>'+escapeHtml(who)+'</b><img src="'+state.signature+'" alt="Signature">'+today;
+  closeSheet();
+  updateSignCta();
+  setTimeout(()=>{ docEl.scrollTo({top:docEl.scrollHeight, behavior:'smooth'}); }, 50);
+  setTimeout(()=>{ if(currentStep()==='document') nextFrom('document'); }, 1100);
+}
+
+/* ---------------- Photo capture ---------------- */
+function syncCamera(){
+  const cam = document.getElementById('camera');
+  cam.classList.toggle('captured', state.photo);
+  document.getElementById('photoPrimary').textContent = state.photo ? 'Use photo' : 'Take photo';
+  document.getElementById('photoSecondary').textContent = state.photo ? 'Retake' : 'Back';
+}
+function resetCamera(){ if(state){ state.photo = false; } syncCamera(); }
+function onPhotoPrimary(){
+  if(state.photo){ nextFrom('photo'); return; }
+  const f = document.getElementById('flash');
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  state.photo = true;
+  setTimeout(syncCamera, 120);
+}
+function onPhotoSecondary(){
+  if(state.photo){ state.photo = false; syncCamera(); return; }
+  prevFrom('photo');
+}
+
+/* ---------------- Confirmation ---------------- */
+function renderConfirm(){
+  const el = document.getElementById('confirmBody');
+  const fullName = escapeHtml((state.firstName+' '+state.lastName).trim());
+  const check = '<span class="check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7ee2a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+  el.innerHTML =
+    '<div class="confirm-photo"><img src="assets/mobile-camera-visitor.jpg" alt="Your photo"><div><b>'+fullName+'</b><span>'+escapeHtml(state.profile||'')+'</span></div></div>'+
+    '<div class="confirm-lines">'+
+      line('Email', escapeHtml(state.email))+
+      line('Phone', escapeHtml(state.phone))+
+      (state.host ? '<div class="confirm-line"><div class="lbl">Host</div><div class="host-inline">'+avatarImgTag(state.host)+'<div class="val">'+state.host.name+'</div></div></div>' : '')+
+      line('Document', check+'NDA signed</span>')+
+    '</div>';
+  function line(l,v){ return '<div class="confirm-line"><div class="lbl">'+l+'</div><div class="val">'+v+'</div></div>'; }
+}
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent = s||''; return d.innerHTML; }
+
+function submitCheckin(){
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true; btn.textContent = 'Submitting...';
+  setTimeout(()=>{
+    btn.disabled = false; btn.textContent = 'Submit';
+    document.getElementById('endName').textContent = 'Welcome '+(state.firstName || '');
+    showView('end');
+    clearTimeout(autoReturnTimer);
+    autoReturnTimer = setTimeout(resetAll, 9000);
+  }, 900);
+}
+let autoReturnTimer = null;
+
+/* ---------------- Keyboard ---------------- */
+document.querySelectorAll('.field input').forEach(inp=>{
+  inp.addEventListener('focus', ()=>{
+    activeInputId = inp.id;
+    const step = inp.id.replace('input-','');
+    showKeyboard(keyboardTypeFor(step));
+  });
+  inp.addEventListener('keydown', e=>{
+    if(e.key !== 'Enter') return;
+    e.preventDefault();
+    const step = inp.id.replace('input-','');
+    if(step==='host'){ const first = HOSTS.find(h=>h.name.toLowerCase().includes(inp.value.toLowerCase().trim())); if(first && inp.value.trim()) selectHost(first.name); return; }
+    nextFrom(step);
+  });
+});
+function showKeyboard(type){
+  document.getElementById('kbd-qwerty').classList.toggle('show', type==='qwerty');
+  document.getElementById('kbd-numeric').classList.toggle('show', type==='numeric');
+  document.getElementById('kbdWrap').classList.add('show');
+  const step = currentStep();
+  document.getElementById('accPrev').disabled = false;
+  document.getElementById('accNext').disabled = step==='host';
+}
+function hideKeyboard(){
+  document.getElementById('kbdWrap').classList.remove('show');
+  if(activeInputId){ const i=document.getElementById(activeInputId); if(i) i.blur(); }
+  activeInputId = null;
+}
+function accessoryPrev(){ const s=currentStep(); if(s) prevFrom(s); }
+function accessoryNext(){ const s=currentStep(); if(s) nextFrom(s); }
+
+function typeIntoActive(ch){
+  if(!activeInputId) return;
+  const inp = document.getElementById(activeInputId);
+  inp.value += ch;
+  inp.dispatchEvent(new Event('input'));
+  inp.focus({preventScroll:true});
+}
+function backspaceActive(){
+  if(!activeInputId) return;
+  const inp = document.getElementById(activeInputId);
+  inp.value = inp.value.slice(0,-1);
+  inp.dispatchEvent(new Event('input'));
+  inp.focus({preventScroll:true});
+}
+function setShift(on){
+  shiftOn = on;
+  document.getElementById('shiftKey').classList.toggle('shift-on', on);
+  document.querySelectorAll('#kbd-qwerty [data-k]').forEach(k=>{
+    const c = k.getAttribute('data-k');
+    if(/^[a-z]$/.test(c)) k.textContent = on ? c.toUpperCase() : c;
+  });
+}
+let symMode = false;
+const SYM_MAP = {q:'1',w:'2',e:'3',r:'4',t:'5',y:'6',u:'7',i:'8',o:'9',p:'0',a:'-',s:'/',d:':',f:';',g:'(',h:')',j:'$',k:'&',l:'@',z:'.',x:',',c:'?',v:'!',b:"'",n:'_',m:'"'};
+function setSym(on){
+  symMode = on;
+  document.getElementById('symKey').textContent = on ? 'ABC' : '123';
+  document.querySelectorAll('#kbd-qwerty [data-k]').forEach(k=>{
+    const c = k.getAttribute('data-k');
+    if(SYM_MAP[c]) k.textContent = on ? SYM_MAP[c] : (shiftOn ? c.toUpperCase() : c);
+  });
+}
+// Keep focus in the field while tapping keys.
+document.querySelectorAll('.kbd-wrap').forEach(w=>w.addEventListener('mousedown', e=>e.preventDefault()));
+document.querySelectorAll('.kbd .key').forEach(k=>{
+  k.addEventListener('click', ()=>{
+    const action = k.getAttribute('data-action');
+    if(action==='back'){ backspaceActive(); return; }
+    if(action==='shift'){ setShift(!shiftOn); return; }
+    if(action==='sym'){ setSym(!symMode); return; }
+    if(action==='enter'){
+      if(!activeInputId) return;
+      const step = activeInputId.replace('input-','');
+      if(step==='host'){ const q=document.getElementById('input-host').value.toLowerCase().trim(); const first=HOSTS.find(h=>h.name.toLowerCase().includes(q)); if(first && q) selectHost(first.name); return; }
+      nextFrom(step);
+      return;
+    }
+    let val = k.getAttribute('data-k');
+    if(val==null) return;
+    if(symMode && SYM_MAP[val]) val = SYM_MAP[val];
+    else if(shiftOn) val = val.toUpperCase();
+    typeIntoActive(val);
+    if(shiftOn) setShift(false);
+  });
+});
+document.querySelectorAll('#suggest div').forEach(d=>d.addEventListener('click', ()=>{
+  if(!activeInputId) return;
+  typeIntoActive(d.textContent.replace(/[\u201C\u201D"]/g,'') + ' ');
+}));
+
+/* ---------------- Language toggle (cosmetic) ---------------- */
+function setLang(l){
+  document.getElementById('langFR').classList.toggle('active', l==='FR');
+  document.getElementById('langEN').classList.toggle('active', l==='EN');
+}
+
+/* ---------------- Scale the phone to fit the frame ---------------- */
+function rescale(){
+  const W = 418, H = 872, pad = 8;
+  const s = Math.min((window.innerWidth - pad*2)/W, (window.innerHeight - pad*2)/H, 1.2);
+  const wrap = document.getElementById('deviceWrap');
+  wrap.style.width = (W*s)+'px'; wrap.style.height = (H*s)+'px';
+  document.getElementById('device').style.transform = 'scale('+s+')';
+}
+window.addEventListener('resize', rescale);
+window.addEventListener('load', rescale);
+rescale();
+</script>
+</body>
+</html>

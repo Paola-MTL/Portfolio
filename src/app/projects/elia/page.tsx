@@ -819,6 +819,17 @@ export default function EliaProjectPage() {
                     </li>
                   </ul>
                 </div>
+                <div
+                  className="relative mx-auto w-full max-w-[420px] shrink-0 overflow-hidden rounded-md"
+                  style={{ aspectRatio: "420 / 876" }}
+                >
+                  <iframe
+                    src="/prototypes/elia-visitor-checkin-mobile.html"
+                    title="Elia visitor check-in interactive prototype, mobile web kiosk"
+                    className="absolute inset-0 h-full w-full border-0"
+                    loading="lazy"
+                  />
+                </div>
               </div>
             </div>
           </div>
